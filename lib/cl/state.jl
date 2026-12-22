@@ -267,7 +267,7 @@ function queue()
         # switching between devices on a task should yield the same queues
         queues = get!(task_local_storage(), :CLQueues) do
             Dict{Device, CmdQueue}()
-        end
+        end::Dict{Device, CmdQueue}
 
         get!(queues, dev) do
             CmdQueue()
