@@ -33,7 +33,7 @@ function svm_alloc(bytesize::Integer;
         flags |= CL_MEM_SVM_FINE_GRAIN_BUFFER
     end
 
-    # `clSVMAlloc` reports failure only by returning NULL, which `check` doesn't see, so
+    # `clSVMAlloc` reports failure only by returning NULL, which `@checked` doesn't see, so
     # collect garbage and retry here like it does for allocations that return an error code
     ctx = context()
     ptr = retry_reclaim(isequal(CL_NULL)) do

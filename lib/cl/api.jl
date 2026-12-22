@@ -10,15 +10,18 @@ const libopencl = OpenCL_jll.libopencl
     end
 
 Macro for wrapping a function definition returning a status code. Two versions of the
-function will be generated: `foo`, with the function body wrapped by an invocation of the
-`check` function (to be implemented by the caller of this macro), and `unchecked_foo` where no
-such invocation is present and the status code is returned to the caller.
+function will be generated: `foo`, which checks the status and retries allocation failures
+after incremental and full garbage collection, and `unchecked_foo`, which returns the
+status code directly. The checked wrapper attempts the operation at most three times.
 """
 macro checked(ex)
     # parse the function definition
     @assert Meta.isexpr(ex, :function)
     sig = ex.args[1]
     @assert Meta.isexpr(sig, :call)
+    @assert all(arg -> arg isa Symbol ||
+                      (Meta.isexpr(arg, :(::), 2) && arg.args[1] isa Symbol),
+                sig.args[2:end]) "@checked arguments must be names or name::T; varargs, defaults, anonymous and keyword arguments are unsupported"
     body = ex.args[2]
     @assert Meta.isexpr(body, :block)
 
@@ -30,10 +33,24 @@ macro checked(ex)
         $body
     end
 
-    # generate a "safe" version that performs a check
+    # Retry allocation failures after incremental and then full garbage collection.
+    unchecked_name = Symbol("unchecked_", sig.args[1])
+    call_args = map(arg -> Meta.isexpr(arg, :(::)) ? arg.args[1] : arg, sig.args[2:end])
+    call = Expr(:call, unchecked_name, call_args...)
+    phase, res = gensym(:phase), gensym(:res)
     safe_body = quote
-        check() do
-            $body
+        $phase = 0
+        while true
+            $res = $call
+            if $res == CL_SUCCESS
+                return nothing
+            elseif ($res == CL_OUT_OF_RESOURCES || $res == CL_MEM_OBJECT_ALLOCATION_FAILURE ||
+                    $res == CL_OUT_OF_HOST_MEMORY) && $phase < 2
+                GC.gc($phase == 1)
+                $phase += 1
+            else
+                throw_api_error($res)
+            end
         end
     end
     safe_sig = Expr(:call, sig.args[1], sig.args[2:end]...)
