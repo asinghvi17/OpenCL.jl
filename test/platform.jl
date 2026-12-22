@@ -23,3 +23,13 @@ end
         end
     end
 end
+
+@testset "device ordering keys" begin
+    pci_zero = (domain=UInt32(0), bus=UInt32(0), device=UInt32(0), func=UInt32(0))
+    pci_one = (domain=UInt32(0), bus=UInt32(1), device=UInt32(0), func=UInt32(0))
+    keys = [(pci, id, name, vendor)
+            for pci in (missing, pci_zero, pci_one)
+            for id in (missing, Base.UUID(0), Base.UUID(1))
+            for name in ("a", "b") for vendor in (UInt32(0), UInt32(1))]
+    @test sortperm(keys) == sortperm(keys; by=key -> cl.device_sort_key(key...))
+end

@@ -101,8 +101,14 @@ function devices(p::Platform, dtype)
     devs = Device[Device(id) for id in result]
 
     # OpenCL does not guarantee a stable enumeration order, so sort deterministically
-    sort_key(d) = (pci_bus_info(d), uuid(d), d.name, d.vendor_id)
+    sort_key(d) = device_sort_key(pci_bus_info(d), uuid(d), d.name, d.vendor_id)
     return sort!(devs; by = sort_key)
+end
+
+function device_sort_key(pci, id, name, vendor_id)
+    # Missing identifiers sort after known ones, including all-zero identifiers.
+    bus = ismissing(pci) ? (UInt32(0), UInt32(0), UInt32(0), UInt32(0)) : Tuple(pci)
+    return ((ismissing(pci), bus), (ismissing(id), coalesce(id, Base.UUID(0))), name, vendor_id)
 end
 
 devices(p::Platform) = devices(p, CL_DEVICE_TYPE_ALL)
