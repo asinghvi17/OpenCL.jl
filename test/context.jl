@@ -1,3 +1,24 @@
+struct UnprintableContextMessage end
+Base.print(::IO, ::UnprintableContextMessage) = error("Cannot format context message")
+
+@testset "error logging" begin
+    mktemp() do path, io
+        redirect_stderr(io) do
+            task = cl.log_error(UnprintableContextMessage())
+            @test_throws TaskFailedException wait(task)
+            @test !islocked(cl.io_lock)
+
+            task = cl.log_error("Subsequent context message")
+            @test timedwait(() -> istaskdone(task), 5) == :ok
+            if istaskdone(task)
+                @test fetch(task) === nothing
+            end
+        end
+        flush(io)
+        @test read(path, String) == "Subsequent context message\n"
+    end
+end
+
 @testset "constructor" begin
     @test_throws MethodError (cl.Context([]))
 

@@ -34,11 +34,7 @@ end
 const io_lock = ReentrantLock()
 function log_error(message...)
     @async begin
-        lock(stderr)
-        lock(io_lock)
-        print(stderr, string(message..., "\n"))
-        unlock(io_lock)
-        unlock(stderr)
+        @lock stderr @lock io_lock print(stderr, string(message..., "\n"))
     end
 end
 
