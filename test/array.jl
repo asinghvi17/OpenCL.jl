@@ -388,3 +388,22 @@ let other = findfirst(p -> p != cl.platform() && !isempty(cl.devices(p)), cl.pla
         end
     end
 end
+
+mutable struct CyclicElementReference
+    next::CyclicElementReference
+    value::Float64
+end
+struct ElementWithReference
+    reference::CyclicElementReference
+end
+
+@testset "element type inspection" begin
+    @test Base.allocatedinline(ElementWithReference)
+    @test !OpenCL.contains_eltype(ElementWithReference, Float64)
+    @test OpenCL.contains_eltype(Float64, Float64)
+    @test OpenCL.contains_eltype(ComplexF32, Float32)
+    @test !OpenCL.contains_eltype(ComplexF32, Float64)
+    @test OpenCL.contains_eltype(Union{Nothing, Tuple{Int, Float64}}, Float64)
+    @test !OpenCL.contains_eltype(Union{Int, Nothing}, Float16)
+    @test OpenCL.contains_eltype(NamedTuple{(:x,), Tuple{ComplexF64}}, Float64)
+end

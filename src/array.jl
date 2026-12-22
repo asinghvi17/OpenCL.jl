@@ -13,7 +13,7 @@ function hasfieldcount(@nospecialize(dt))
     return true
 end
 
-function contains_eltype(T, X)
+Base.@assume_effects :foldable function contains_eltype(@nospecialize(T), @nospecialize(X))
     if T === X
         return true
     elseif T isa Union
@@ -22,13 +22,13 @@ function contains_eltype(T, X)
         end
     elseif hasfieldcount(T)
         for U in fieldtypes(T)
-            contains_eltype(U, X) && return true
+            Base.allocatedinline(U) && contains_eltype(U, X) && return true
         end
     end
     return false
 end
 
-function check_eltype(T)
+function check_eltype(::Type{T}) where {T}
     Base.allocatedinline(T) || error("CLArray only supports element types that are stored inline")
     !("cl_khr_fp16" in cl.device().extensions) && contains_eltype(T, Float16) && error("Float16 is not supported on this device")
     return !("cl_khr_fp64" in cl.device().extensions) && contains_eltype(T, Float64) && error("Float64 is not supported on this device")
