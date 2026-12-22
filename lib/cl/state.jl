@@ -203,6 +203,7 @@ function default_memory_backend(dev::Device; unified=false)
 
     backend_str = load_preference(OpenCL, "default_memory_backend")
     backend_str === nothing && return first(supported_backends)
+    backend_str isa String || error("The default_memory_backend preference must be a string")
 
     backend = if backend_str == "usm"
         USMBackend()
