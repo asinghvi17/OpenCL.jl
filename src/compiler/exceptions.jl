@@ -68,7 +68,8 @@ end
 mutable struct ExceptionMailbox
     # the host-accessible memory backing the mailbox, or `nothing` when the context's
     # devices don't support any (in which case kernels get a zero address)
-    const mem::Union{Nothing, cl.AbstractMemory}
+    const mem::Union{Nothing, cl.Buffer, cl.SharedVirtualMemory,
+                     cl.UnifiedHostMemory, cl.UnifiedSharedMemory}
     const address::UInt64
     # whether host access requires mapping the memory (coarse-grained SVM, buffers), which
     # happens on a queue of its own: mapping on a queue that is being synchronized would
@@ -149,11 +150,13 @@ function allocate_exception_mailbox(ctx::cl.Context; backends=exception_mailbox_
 end
 
 # run `f` with a host pointer to the mailbox, mapping its memory as needed
-function with_exception_mailbox(f, mailbox::ExceptionMailbox)
+function with_exception_mailbox(f::F, mailbox::ExceptionMailbox) where {F}
     sz = sizeof(ExceptionInfo_st)
     mem = mailbox.mem
+    mem === nothing && throw(ArgumentError("Exception mailbox has no supported host memory"))
     queue = mailbox.queue
     if mem isa cl.Buffer
+        queue = queue::cl.CmdQueue
         ptr, _ = cl.enqueue_map(mem, sz, :rw; queue, blocking=true)
         try
             return f(convert(Ptr{ExceptionInfo_st}, ptr))
@@ -166,6 +169,7 @@ function with_exception_mailbox(f, mailbox::ExceptionMailbox)
     end
     ptr = convert(Ptr{ExceptionInfo_st}, mem)
     mailbox.mapped || return f(ptr)
+    queue = queue::cl.CmdQueue
     clptr = convert(CLPtr{Cvoid}, mem)
     cl.enqueue_svm_map(clptr, sz, :rw; queue, blocking=true)
     try
