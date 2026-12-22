@@ -1,3 +1,23 @@
+struct WrappedTestEvent <: cl.AbstractEvent
+    id::cl.cl_event
+    owner::cl.Event
+end
+
+@testset "marker wait lists" begin
+    event = cl.enqueue_marker()
+    user = cl.UserEvent()
+    cl.complete(user)
+    wrapped = WrappedTestEvent(pointer(event), event)
+    for events in (cl.AbstractEvent[], cl.AbstractEvent[event, user],
+                   cl.AbstractEvent[wrapped])
+        for enqueue in (cl.enqueue_marker_with_wait_list, cl.enqueue_barrier_with_wait_list)
+            marker = enqueue(events)
+            wait(marker)
+            @test marker.status == :complete
+        end
+    end
+end
+
 @testset "status" begin
     evt = cl.UserEvent()
     evt.status

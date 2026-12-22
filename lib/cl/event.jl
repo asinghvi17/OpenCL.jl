@@ -155,7 +155,7 @@ end
 function enqueue_marker_with_wait_list(wait_for::Vector{AbstractEvent};
                                        queue::CmdQueue=queue())
     n_wait_events = cl_uint(length(wait_for))
-    wait_evt_ids = [evt.id for evt in wait_for]
+    wait_evt_ids = cl_event[evt.id for evt in wait_for]
     ret_evt = Ref{cl_event}()
     clEnqueueMarkerWithWaitList(queue, n_wait_events,
                                 isempty(wait_evt_ids) ? C_NULL : wait_evt_ids,
@@ -165,7 +165,7 @@ end
 
 function enqueue_barrier_with_wait_list(wait_for::Vector{AbstractEvent})
     n_wait_events = cl_uint(length(wait_for))
-    wait_evt_ids = [evt.id for evt in wait_for]
+    wait_evt_ids = cl_event[evt.id for evt in wait_for]
     ret_evt = Ref{cl_event}()
     clEnqueueBarrierWithWaitList(queue(), n_wait_events,
                                  isempty(wait_evt_ids) ? C_NULL : wait_evt_ids,
